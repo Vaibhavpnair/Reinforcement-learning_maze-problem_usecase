@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RL Comparison: Bootstrapping (TD) vs Monte Carlo | RA2311026010088</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- Top App Navigation Bar -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="header-brand">
+        <div class="brand-icon">⚡</div>
+        <div class="brand-titles">
+          <h1>RL Algorithm Comparison: Bootstrapping vs Monte Carlo</h1>
+          <div class="brand-subtitle">
+            <span>5x5 GridWorld Navigation</span>
+            <span class="sep">•</span>
+            <span>Target Bias vs Target Variance Analysis</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="badge badge-reg">Reg No: RA2311026010088</span>
+        <span class="badge badge-topic">Problem 55 | Unit 5</span>
+        <span class="badge badge-status">
+          <span class="status-dot"></span> Online
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <div class="layout-container">
+
+    <!-- Left Sidebar: Hyperparameters & Experiment Controls -->
+    <aside class="sidebar">
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>Experiment Control</span>
+          <span class="panel-title-icon">⚙</span>
+        </div>
+
+        <!-- Algorithm Selection -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label">Algorithm</label>
+          </div>
+          <div class="segmented-control">
+            <button type="button" class="segmented-btn active" data-algo="both">Both</button>
+            <button type="button" class="segmented-btn" data-algo="mc">MC</button>
+            <button type="button" class="segmented-btn" data-algo="td">TD (SARSA)</button>
+          </div>
+        </div>
+
+        <!-- Episodes Slider -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label">Episodes</label>
+            <span class="control-value" id="val-episodes">500</span>
+          </div>
+          <div class="slider-container">
+            <input type="range" class="custom-range" id="slider-episodes" min="50" max="1500" step="50" value="500">
+            <div class="range-ticks">
+              <span>50</span>
+              <span>500</span>
+              <span>1500</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alpha (Learning Rate) Slider -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label">Learning Rate (&alpha;)</label>
+            <span class="control-value" id="val-alpha">0.10</span>
+          </div>
+          <div class="slider-container">
+            <input type="range" class="custom-range" id="slider-alpha" min="0.01" max="0.50" step="0.01" value="0.10">
+            <div class="range-ticks">
+              <span>0.01</span>
+              <span>0.10</span>
+              <span>0.50</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gamma (Discount Factor) Slider -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label">Discount Factor (&gamma;)</label>
+            <span class="control-value" id="val-gamma">0.95</span>
+          </div>
+          <div class="slider-container">
+            <input type="range" class="custom-range" id="slider-gamma" min="0.50" max="0.99" step="0.01" value="0.95">
+            <div class="range-ticks">
+              <span>0.50</span>
+              <span>0.95</span>
+              <span>0.99</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Epsilon Slider -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label class="control-label">Exploration (&epsilon;)</label>
+            <span class="control-value" id="val-epsilon">0.10</span>
+          </div>
+          <div class="slider-container">
+            <input type="range" class="custom-range" id="slider-epsilon" min="0.0" max="0.40" step="0.02" value="0.10">
+            <div class="range-ticks">
+              <span>0.00</span>
+              <span>0.10</span>
+              <span>0.40</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Train Button -->
+        <button type="button" class="btn-primary" id="btn-train">
+          <span>▶</span> Train Agents
+        </button>
+
+        <!-- Progress Indicator -->
+        <div class="progress-panel" id="progress-panel">
+          <div class="progress-header">
+            <span>Training Status</span>
+            <span id="progress-status">Running...</span>
+          </div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Theoretical Verdict Card -->
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>Key Findings</span>
+          <span class="panel-title-icon">✦</span>
+        </div>
+        <div class="quick-summary">
+          <div class="quick-metric-row td-border">
+            <span>Convergence Speed</span>
+            <span class="quick-metric-val" id="summary-conv-winner" style="color:var(--td-color)">TD Bootstrapping</span>
+          </div>
+          <div class="quick-metric-row td-border">
+            <span>Target Variance</span>
+            <span class="quick-metric-val" id="summary-var-winner" style="color:var(--td-color)">TD (Low Variance)</span>
+          </div>
+          <div class="quick-metric-row mc-border">
+            <span>Target Bias</span>
+            <span class="quick-metric-val" style="color:var(--mc-color)">MC (Zero Bias)</span>
+          </div>
+          <div class="quick-metric-row">
+            <span>Variance Ratio (MC/TD)</span>
+            <span class="quick-metric-val" id="summary-var-ratio" style="color:var(--accent-cyan)">~3.2x</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Main Content Area -->
+    <main class="main-content">
+
+      <!-- Tab Navigation -->
+      <nav class="tab-nav">
+        <button type="button" class="tab-btn active" data-tab="overview">
+          <span class="tab-icon">⚡</span> Live Training &amp; KPI
+        </button>
+        <button type="button" class="tab-btn" data-tab="grid">
+          <span class="tab-icon">▦</span> Grid World &amp; Paths
+        </button>
+        <button type="button" class="tab-btn" data-tab="analysis">
+          <span class="tab-icon">📈</span> Comparative Charts
+        </button>
+        <button type="button" class="tab-btn" data-tab="theory">
+          <span class="tab-icon">📖</span> Theory &amp; Formulations
+        </button>
+      </nav>
+
+      <!-- TAB 1: Live Training / Overview -->
+      <section class="tab-pane active" id="pane-overview">
+        <!-- KPI Summary Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card mc-kpi">
+            <div class="kpi-label">
+              <span>MC Convergence</span>
+              <span style="color:var(--mc-color)">Offline</span>
+            </div>
+            <div class="kpi-value-row">
+              <span class="kpi-value mc-val" id="kpi-mc-conv">Ep --</span>
+            </div>
+            <div class="kpi-subtext">Waits for complete episode return</div>
+          </div>
+
+          <div class="kpi-card td-kpi">
+            <div class="kpi-label">
+              <span>TD Convergence</span>
+              <span style="color:var(--td-color)">Online</span>
+            </div>
+            <div class="kpi-value-row">
+              <span class="kpi-value td-val" id="kpi-td-conv">Ep --</span>
+            </div>
+            <div class="kpi-subtext">Updates every step via bootstrapping</div>
+          </div>
+
+          <div class="kpi-card mc-kpi">
+            <div class="kpi-label">
+              <span>MC Return Variance</span>
+              <span style="color:var(--mc-color)">High</span>
+            </div>
+            <div class="kpi-value-row">
+              <span class="kpi-value mc-val" id="kpi-mc-var">--</span>
+            </div>
+            <div class="kpi-subtext">Compounding action randomness</div>
+          </div>
+
+          <div class="kpi-card td-kpi">
+            <div class="kpi-label">
+              <span>TD Target Variance</span>
+              <span style="color:var(--td-color)">Low</span>
+            </div>
+            <div class="kpi-value-row">
+              <span class="kpi-value td-val" id="kpi-td-var">--</span>
+            </div>
+            <div class="kpi-subtext">Single-step transition variance</div>
+          </div>
+
+          <div class="kpi-card neutral-kpi">
+            <div class="kpi-label">
+              <span>Optimal Path Length</span>
+              <span>Start to Goal</span>
+            </div>
+            <div class="kpi-value-row">
+              <span class="kpi-value cyan-val" id="kpi-td-len">-- steps</span>
+            </div>
+            <div class="kpi-subtext">Manhattan baseline: 8 steps</div>
+          </div>
+        </div>
+
+        <!-- Executive Summary Banner -->
+        <div class="panel-card" style="margin-bottom: 20px;">
+          <div class="panel-title">
+            <span>Executive Theoretical Contrast</span>
+            <span class="badge badge-topic">Unit 5 Core Principle</span>
+          </div>
+          <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 12px;">
+            The fundamental difference between <strong>Monte Carlo (MC)</strong> and <strong>Bootstrapping (Temporal Difference TD)</strong> lies in their target definition. Monte Carlo targets use the <em>full sampled return</em> \(G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1}\), making it <strong>completely unbiased</strong> but subject to <strong>high variance</strong> across full episodes. In contrast, TD(0) targets bootstrap from <em>current estimates</em> \(R_{t+1} + \gamma V(S_{t+1})\), introducing <strong>temporary initial bias</strong> while achieving <strong>dramatically lower variance</strong> and enabling step-by-step online learning.
+          </p>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 280px; background: var(--bg-card-alt); padding: 14px; border-radius: var(--radius-md); border-left: 3px solid var(--mc-color);">
+              <h4 style="color: var(--mc-color); font-size: 0.9rem; margin-bottom: 4px;">Monte Carlo Target (No Bootstrapping)</h4>
+              <p style="font-size: 0.8rem; color: var(--text-dim);">Must wait until episode termination. Obstacle collisions and dead ends encountered in early exploration dilute returns across all preceding steps.</p>
+            </div>
+            <div style="flex: 1; min-width: 280px; background: var(--bg-card-alt); padding: 14px; border-radius: var(--radius-md); border-left: 3px solid var(--td-color);">
+              <h4 style="color: var(--td-color); font-size: 0.9rem; margin-bottom: 4px;">TD Bootstrapping Target (1-Step SARSA)</h4>
+              <p style="font-size: 0.8rem; color: var(--text-dim);">Updates immediately upon stepping into or bumping obstacles. Propagates value information backwards step-by-step without requiring complete goal arrival.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Grid World Side by Side -->
+      <section class="tab-pane" id="pane-grid">
+        <!-- Interactive Playback Toolbar -->
+        <div class="playback-panel">
+          <div class="playback-buttons">
+            <button type="button" class="btn-ctrl btn-play-pause" id="btn-play-pause" title="Play / Pause Simulation">▶</button>
+            <button type="button" class="btn-ctrl" id="btn-step" title="Step Forward">⏭</button>
+            <button type="button" class="btn-ctrl" id="btn-reset" title="Reset to Start">↺</button>
+          </div>
+          <div class="playback-info">
+            <span id="playback-step-label">Step: 0</span> / <span>Optimal Path</span>
+          </div>
+          <div class="speed-control">
+            <span>Speed:</span>
+            <input type="range" id="slider-speed" min="100" max="800" step="50" value="400" style="width: 100px;">
+          </div>
+        </div>
+
+        <!-- Side-by-Side Canvas Grids -->
+        <div class="grids-container">
+          <!-- Monte Carlo Grid -->
+          <div class="grid-card mc-theme">
+            <div class="grid-card-header">
+              <div class="grid-title">
+                <span style="color: var(--mc-color)">●</span> Monte Carlo Policy &amp; Path
+              </div>
+              <div class="overlay-toggles">
+                <button type="button" class="pill-toggle" id="mc-toggle-heatmap">Heatmap V(s)</button>
+                <button type="button" class="pill-toggle" id="mc-toggle-policy">Arrows</button>
+                <button type="button" class="pill-toggle active" id="mc-toggle-path">Path</button>
+              </div>
+            </div>
+
+            <div class="grid-canvas-wrapper">
+              <canvas id="mc-grid-canvas" class="grid-canvas"></canvas>
+            </div>
+
+            <div class="grid-controls-row">
+              <div class="grid-legend">
+                <div class="legend-item"><span class="legend-dot dot-start"></span> Start (0,0)</div>
+                <div class="legend-item"><span class="legend-dot dot-goal"></span> Goal (4,4)</div>
+                <div class="legend-item"><span class="legend-dot dot-obstacle"></span> Obstacle (-5)</div>
+                <div class="legend-item"><span class="legend-dot dot-mc"></span> MC Trail</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TD Bootstrapping Grid -->
+          <div class="grid-card td-theme">
+            <div class="grid-card-header">
+              <div class="grid-title">
+                <span style="color: var(--td-color)">●</span> TD Bootstrapping Policy &amp; Path
+              </div>
+              <div class="overlay-toggles">
+                <button type="button" class="pill-toggle" id="td-toggle-heatmap">Heatmap V(s)</button>
+                <button type="button" class="pill-toggle" id="td-toggle-policy">Arrows</button>
+                <button type="button" class="pill-toggle active" id="td-toggle-path">Path</button>
+              </div>
+            </div>
+
+            <div class="grid-canvas-wrapper">
+              <canvas id="td-grid-canvas" class="grid-canvas"></canvas>
+            </div>
+
+            <div class="grid-controls-row">
+              <div class="grid-legend">
+                <div class="legend-item"><span class="legend-dot dot-start"></span> Start (0,0)</div>
+                <div class="legend-item"><span class="legend-dot dot-goal"></span> Goal (4,4)</div>
+                <div class="legend-item"><span class="legend-dot dot-obstacle"></span> Obstacle (-5)</div>
+                <div class="legend-item"><span class="legend-dot dot-td"></span> TD Trail</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Cell Inspector -->
+        <div class="inspector-panel">
+          <div class="inspector-header">
+            <div>
+              <span class="inspector-coords" id="inspector-cell-coord">State S(0, 0)</span>
+              <span style="margin: 0 8px; color: var(--text-dim);">•</span>
+              <span style="font-size: 0.85rem; color: var(--text-muted);" id="inspector-cell-type">Start State (0, 0)</span>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--text-dim);">Click any cell in either grid to inspect</div>
+          </div>
+
+          <div class="inspector-grid">
+            <!-- MC Cell Values -->
+            <div class="inspector-column mc-border">
+              <div class="inspector-algo-title">
+                <span style="color: var(--mc-color)">Monte Carlo Q(s, a)</span>
+                <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim);" id="inspect-mc-visits">0 visits</span>
+              </div>
+              <div class="action-gauge-list">
+                <div class="action-gauge-row">
+                  <span>UP ↑</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-mc" id="inspect-mc-bar-up"></div></div>
+                  <span id="inspect-mc-val-up">0.00</span>
+                </div>
+                <div class="action-gauge-row">
+                  <span>RIGHT →</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-mc" id="inspect-mc-bar-right"></div></div>
+                  <span id="inspect-mc-val-right">0.00</span>
+                </div>
+                <div class="action-gauge-row">
+                  <span>DOWN ↓</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-mc" id="inspect-mc-bar-down"></div></div>
+                  <span id="inspect-mc-val-down">0.00</span>
+                </div>
+                <div class="action-gauge-row">
+                  <span>LEFT ←</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-mc" id="inspect-mc-bar-left"></div></div>
+                  <span id="inspect-mc-val-left">0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- TD Cell Values -->
+            <div class="inspector-column td-border">
+              <div class="inspector-algo-title">
+                <span style="color: var(--td-color)">TD Bootstrapping Q(s, a)</span>
+                <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim);" id="inspect-td-visits">0 visits</span>
+              </div>
+              <div class="action-gauge-list">
+                <div class="action-gauge-row">
+                  <span>UP ↑</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-td" id="inspect-td-bar-up"></div></div>
+                  <span id="inspect-td-val-up">0.00</span>
+                </div>
+                <div class="action-gauge-row">
+                  <span>RIGHT →</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-td" id="inspect-td-bar-right"></div></div>
+                  <span id="inspect-td-val-right">0.00</span>
+                </div>
+                <div class="action-gauge-row">
+                  <span>DOWN ↓</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-td" id="inspect-td-bar-down"></div></div>
+                  <span id="inspect-td-val-down">0.00</span>
+                </div>
+                <div class="action-gauge-row">
+                  <span>LEFT ←</span>
+                  <div class="action-bar-track"><div class="action-bar-fill fill-td" id="inspect-td-bar-left"></div></div>
+                  <span id="inspect-td-val-left">0.00</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Comparative Charts -->
+      <section class="tab-pane" id="pane-analysis">
+        <div class="charts-grid">
+          <!-- Chart 1: Episode Rewards -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                <span>⚡</span> Episode Rewards (10-ep Rolling Mean)
+              </div>
+              <span class="chart-badge">Higher is Better</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="chart-rewards"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 2: Episode Length -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                <span>⏱</span> Convergence Speed (Steps to Goal)
+              </div>
+              <span class="chart-badge">Lower is Better</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="chart-lengths"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 3: Cumulative Rewards -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                <span>∑</span> Cumulative Training Reward
+              </div>
+              <span class="chart-badge">Sample Efficiency</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="chart-cumulative"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 4: Variance Comparison -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                <span>📊</span> Target Return Variance
+              </div>
+              <span class="chart-badge">Stability Metric</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="chart-variance"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 5: Key States Q-Values -->
+          <div class="chart-card full-width">
+            <div class="chart-header">
+              <div class="chart-title">
+                <span>🎯</span> State-Action Q(s, a) Distribution Across Key States
+              </div>
+              <span class="chart-badge">Start (0,0) • Corridor (2,1) • Pre-Goal (4,3)</span>
+            </div>
+            <div class="chart-wrapper tall">
+              <canvas id="chart-state-q"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Theory & Formulations -->
+      <section class="tab-pane" id="pane-theory">
+        <div class="theory-container">
+
+          <!-- Cards Row 1: MC vs TD Formulations -->
+          <div class="theory-cards-row">
+            <!-- Monte Carlo Card -->
+            <div class="theory-card mc-accent">
+              <div class="theory-title">
+                <span class="prop-icon mc-icon">●</span> Monte Carlo Targets (No Bootstrapping)
+              </div>
+              <p style="color: var(--text-muted); font-size: 0.88rem;">
+                Monte Carlo methods learn directly from complete episodes of experience. The update target is the <strong>actual discounted return</strong> \(G_t\) observed from time step \(t\) until termination at step \(T\).
+              </p>
+
+              <div class="theory-equation">
+                V(S<sub>t</sub>) &larr; V(S<sub>t</sub>) + &alpha; [ G<sub>t</sub> &minus; V(S<sub>t</sub>) ]<br>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">
+                  Target: G<sub>t</sub> = &sum;<sub>k=0</sub><sup>T-t-1</sup> &gamma;<sup>k</sup> R<sub>t+k+1</sub>
+                </span>
+              </div>
+
+              <ul class="theory-prop-list">
+                <li class="theory-prop-item">
+                  <span class="prop-icon mc-icon">✓</span>
+                  <div><strong>Zero Bias:</strong> \( \mathbb{E}[G_t \mid S_t] = v_\pi(S_t) \). Unbiased estimate of true state values.</div>
+                </li>
+                <li class="theory-prop-item">
+                  <span class="prop-icon mc-icon">✕</span>
+                  <div><strong>High Variance:</strong> \(G_t\) compounds every random transition and exploratory action until terminal state.</div>
+                </li>
+                <li class="theory-prop-item">
+                  <span class="prop-icon mc-icon">✕</span>
+                  <div><strong>Offline Only:</strong> Cannot update until episode terminates; unusable in non-terminating tasks.</div>
+                </li>
+                <li class="theory-prop-item">
+                  <span class="prop-icon mc-icon">✓</span>
+                  <div><strong>Non-Markovian Robustness:</strong> Does not rely on the Markov property since it does not bootstrap.</div>
+                </li>
+              </ul>
+            </div>
+
+            <!-- TD Bootstrapping Card -->
+            <div class="theory-card td-accent">
+              <div class="theory-title">
+                <span class="prop-icon td-icon">●</span> TD(0) Bootstrapping Targets (SARSA)
+              </div>
+              <p style="color: var(--text-muted); font-size: 0.88rem;">
+                Temporal Difference learning updates estimates based on other learned estimates — a technique known as <strong>bootstrapping</strong>. It takes one step, receives an immediate reward, and estimates future return from the next state.
+              </p>
+
+              <div class="theory-equation">
+                Q(S<sub>t</sub>, A<sub>t</sub>) &larr; Q(S<sub>t</sub>, A<sub>t</sub>) + &alpha; [ R<sub>t+1</sub> + &gamma; Q(S<sub>t+1</sub>, A<sub>t+1</sub>) &minus; Q(S<sub>t</sub>, A<sub>t</sub>) ]<br>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">
+                  TD Target: R<sub>t+1</sub> + &gamma; Q(S<sub>t+1</sub>, A<sub>t+1</sub>) &nbsp;|&nbsp; TD Error: &delta;<sub>t</sub>
+                </span>
+              </div>
+
+              <ul class="theory-prop-list">
+                <li class="theory-prop-item">
+                  <span class="prop-icon td-icon">✓</span>
+                  <div><strong>Low Variance:</strong> Target depends only on one random action/step, dampening stochastic noise.</div>
+                </li>
+                <li class="theory-prop-item">
+                  <span class="prop-icon td-icon">✕</span>
+                  <div><strong>Initial Bias:</strong> Depends on initial guesses of \(Q\). Bias diminishes as estimates converge.</div>
+                </li>
+                <li class="theory-prop-item">
+                  <span class="prop-icon td-icon">✓</span>
+                  <div><strong>Online Learning:</strong> Updates immediately at every step; learns during the episode without waiting.</div>
+                </li>
+                <li class="theory-prop-item">
+                  <span class="prop-icon td-icon">✓</span>
+                  <div><strong>Faster in Practice:</strong> Usually converges faster in episodic grid navigation by chaining values backward.</div>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Comparison Table -->
+          <div class="comparison-table-wrapper">
+            <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 16px;">Comprehensive Algorithmic Comparison</h3>
+            <table class="comparison-table">
+              <thead>
+                <tr>
+                  <th>Dimension</th>
+                  <th class="th-mc">Monte Carlo (First-Visit)</th>
+                  <th class="th-td">Bootstrapping TD(0) / SARSA</th>
+                  <th>Theoretical Significance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Target Formulation</strong></td>
+                  <td><span class="tag-highlight tag-mc">G<sub>t</sub> (Full Sample Return)</span></td>
+                  <td><span class="tag-highlight tag-td">R<sub>t+1</sub> + &gamma; Q(S<sub>t+1</sub>, A<sub>t+1</sub>)</span></td>
+                  <td>Target defines whether future estimates are bootstrapped</td>
+                </tr>
+                <tr>
+                  <td><strong>Update Timing</strong></td>
+                  <td>End of Episode (Offline / Batch)</td>
+                  <td>Every Single Step (Online)</td>
+                  <td>Enables learning within very long or continuing episodes</td>
+                </tr>
+                <tr>
+                  <td><strong>Target Bias</strong></td>
+                  <td>Zero (Unbiased)</td>
+                  <td>Biased initially by initial Q values</td>
+                  <td>MC guarantees unbiased expectation; TD has initialization bias</td>
+                </tr>
+                <tr>
+                  <td><strong>Target Variance</strong></td>
+                  <td>High (Accumulates trajectory randomness)</td>
+                  <td>Low (1-step transition only)</td>
+                  <td>Lower variance translates into faster and smoother learning curves</td>
+                </tr>
+                <tr>
+                  <td><strong>Markov Property</strong></td>
+                  <td>Insensitive to non-Markov states</td>
+                  <td>Relies heavily on Markov property</td>
+                  <td>Bootstrapping assumes next state value accurately reflects future</td>
+                </tr>
+                <tr>
+                  <td><strong>Memory Requirement</strong></td>
+                  <td>Must store complete episode sequence</td>
+                  <td>O(1) memory per step (S, A, R, S', A')</td>
+                  <td>TD requires minimal buffer memory during execution</td>
+                </tr>
+                <tr>
+                  <td><strong>Suitability</strong></td>
+                  <td>Strictly episodic tasks</td>
+                  <td>Both episodic and continuing tasks</td>
+                  <td>TD applies universally across episodic and infinite-horizon MDPs</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Why GridWorld Card -->
+          <div class="theory-card" style="border-left: 4px solid var(--accent-cyan);">
+            <div class="theory-title">
+              <span style="color: var(--accent-cyan)">🗺</span> Why GridWorld Navigation Clearly Demonstrates the Difference
+            </div>
+            <p style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.6; margin-bottom: 12px;">
+              In a 5&times;5 GridWorld navigation problem with obstacles:
+            </p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+              <div style="background: var(--bg-card-alt); padding: 14px; border-radius: var(--radius-md);">
+                <strong style="color: var(--mc-color);">The Monte Carlo Challenge:</strong>
+                <p style="font-size: 0.82rem; color: var(--text-dim); margin-top: 6px;">
+                  During early exploration, an agent wandering randomly will frequently hit obstacles (-5 penalty) and boundary walls (-1 penalty), accumulating severe negative returns. If it fails to reach the goal within maximum steps, every single visited state receives a heavy negative return. MC cannot propagate positive goal information backward until an entire random trajectory successfully hits (4,4), leading to high variance in early policy updates.
+                </p>
+              </div>
+              <div style="background: var(--bg-card-alt); padding: 14px; border-radius: var(--radius-md);">
+                <strong style="color: var(--td-color);">The TD Bootstrapping Advantage:</strong>
+                <p style="font-size: 0.82rem; color: var(--text-dim); margin-top: 6px;">
+                  TD updates the local state immediately upon observing transition \(R_{t+1}\). When an agent bumps into an obstacle at (1,1) or (2,2), the originating state immediately learns the -5 penalty without waiting for the episode to conclude. Once the goal is reached even once, positive value cascades backward one step per episode to neighboring states, leading to faster, lower-variance policy convergence.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="js/gridworld.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
